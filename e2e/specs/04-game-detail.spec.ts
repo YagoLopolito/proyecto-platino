@@ -211,7 +211,7 @@ test.describe("Detalle de juego", () => {
     const { gameId, trophyIds } = await seedGameWithTrophies(supabase, users.userA.id, {
       n: 2,
       nameSuffix: "Detalle Estado",
-      np: 111,
+      np: 3900,
     });
     await supabase
       .from("user_trophies")
