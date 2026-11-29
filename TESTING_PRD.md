@@ -337,6 +337,7 @@ Prioridades: **P0** rompe el producto (bloquea merge) · **P1** funcionalidad pr
 | GAME-08 | Caché de datos de catálogo | La ficha guarda fondo/descripción aunque el juego lo haya creado otro usuario | P1 |
 | GAME-09 | Chip "Obtenido" con nombre largo | En mobile, un trofeo obtenido de nombre largo corta sólo el nombre: el chip "Obtenido" queda entero dentro de la fila | P1 |
 | GAME-10 | Contador de progreso de un trofeo | Un trofeo pendiente con fila en `user_trophy_progress` muestra barra y "3/10 · faltan 7"; uno ya obtenido no muestra contador | P1 |
+| GAME-11 | Obtenido vs pendiente de un vistazo | Sin depender del color del ícono: la fila obtenida lleva la regla lateral de `success` y la marca del tilde en el ícono; la pendiente, el candado y el nombre en otra tinta (`data-trophy-state`) | P1 |
 
 ### 6.5 ~~Guías propias~~ (eliminado)
 
@@ -384,6 +385,7 @@ Desde la ficha unificada (issue #186) viven en la tab Guías e IA (`/juegos/[id]
 | AI-15 | Freno del plan de IA (#128) | Regenerar antes de 5 minutos muestra cuánto falta, no llama al proveedor ni inserta una fila, y el plan anterior sigue visible | P1 |
 | AI-16 | Perdibles primero | Si queda algún perdible pendiente, la tarjeta "Siguiente trofeo" es el primero de la run (el primero de `missables`, marcado "Perdible" con su límite) aunque el modelo haya sugerido otro; la sección de perdibles va justo debajo, numerada en orden de la partida, y se muestra también cuando no hay ninguno. El prompt pide los perdibles completos y en orden cronológico | P1 |
 | AI-17 | Guías ajenas fuera del prompt (#132) | El plan sólo recibe las guías del propio usuario (una de otro, insertada por PostgREST, no llega al modelo); el bloque de guías va entre marcadores que el system prompt declara como dato, el contenido no puede cerrarlo, y el nombre de juego entra como una sola línea en los prompts de plan, descripción y tiempos | **P1 (seguridad)** |
+| AI-19 | Ayuda de un juego posterior al corte del modelo | El prompt de "Cómo desbloquearlo" dice que el juego ya salió, prohíbe responder que no fue lanzado, lleva la fecha de hoy y pide trabajar con la descripción oficial; el nombre del trofeo entra como una sola línea | P1 |
 | AI-18 | Freno de la ayuda de trofeo (#235, `38-security-hardening`) | Con el tope de pedidos ya cumplido, "Cómo desbloquearlo" muestra "Pediste muchas ayudas seguidas…" con cuánto falta, no llama al proveedor y no anota el pedido frenado en `ai_usage` | P1 |
 | AI-09 | Trofeos de dificultad | La sección "Trofeos de dificultad" lista el trofeo con su categoría (dificultad máxima, contrarreloj, etc.) | P1 |
 
@@ -920,6 +922,7 @@ test.describe("Enlaces externos", () => {
 | --- | --- | --- |
 | `game-card` | `app/(app)/juegos/GamesLibrary.tsx` | Contar y filtrar juegos en la grilla de carátulas |
 | `trophy-item` | `app/(app)/juegos/[id]/TrophyItem.tsx` | Assertear grayscale y tipo |
+| `data-trophy-state` (`obtained` / `pending`) | `app/(app)/juegos/[id]/TrophyItem.tsx` | La marca del ícono que distingue obtenido de pendiente (GAME-11); no es un `data-testid` porque también lo lee quien inspecciona el DOM |
 | `diary-entry` | `components/diary/DiaryTimeline.tsx` | Contar entradas por mes |
 | `diary-month` / `diary-day` | `components/diary/DiaryTimeline.tsx` | Cada mes del diario y el recuadro del día (DIARY-20) |
 | `profile-list` | `components/lists/ProfileLists.tsx` | Filas de Perfil › Listas, propio y ajeno (PROF-22) |

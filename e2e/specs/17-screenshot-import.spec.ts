@@ -107,18 +107,27 @@ test.describe("Pantalla de importación", () => {
     // El input de carpeta no expone `webkitRelativePath` desde Playwright, así
     // que se prueba el camino de archivos sueltos: el nombre del archivo que
     // escribe la consola alcanza para deducir el juego.
-    await page.getByLabel("Elegir capturas sueltas").setInputFiles([
-      {
-        name: `${gameName}_20230115121314.jpg`,
-        mimeType: "image/jpeg",
-        buffer: Buffer.from("fake-jpeg"),
-      },
-    ]);
+    // El input ya viene en el HTML del server: un archivo elegido antes de que
+    // React hidrate dispara un `change` que nadie escucha y se pierde. Se
+    // reintenta hasta que aparece el grupo (mismo patrón que POST-16).
+    const groups = page.getByTestId("screenshot-import-groups");
+    await expect(async () => {
+      // `addFiles` suma, no reemplaza: si un intento anterior ya se procesó,
+      // elegirlo de nuevo duplicaría la captura.
+      if (await groups.isVisible()) return;
+      await page.getByLabel("Elegir capturas sueltas").setInputFiles([
+        {
+          name: `${gameName}_20230115121314.jpg`,
+          mimeType: "image/jpeg",
+          buffer: Buffer.from("fake-jpeg"),
+        },
+      ]);
+      await expect(groups).toBeVisible({ timeout: 1_000 });
+    }).toPass();
 
     // El nombre del juego aparece dos veces (el título del grupo y su opción
     // en el select), así que la aserción va sobre el valor del select: es
     // además lo que importa, que el juego venga preseleccionado.
-    const groups = page.getByTestId("screenshot-import-groups");
     await expect(groups.getByRole("combobox")).toHaveValue(gameId);
     await expect(groups.getByText(/detectado automáticamente/)).toBeVisible();
     await expect(page.getByRole("button", { name: /Importar 1 captura/ })).toBeVisible();
@@ -130,15 +139,21 @@ test.describe("Pantalla de importación", () => {
     await page.goto("/diario/capturas");
 
     // Nombre opaco: es como baja las capturas la PS App, no dice de qué juego es.
-    await page.getByLabel("Elegir capturas sueltas").setInputFiles([
-      {
-        name: "20230115121314.jpg",
-        mimeType: "image/jpeg",
-        buffer: Buffer.from("fake-jpeg"),
-      },
-    ]);
-
+    // Reintento por la hidratación: ver SHOT-06.
     const groups = page.getByTestId("screenshot-import-groups");
+    await expect(async () => {
+      // `addFiles` suma, no reemplaza: si un intento anterior ya se procesó,
+      // elegirlo de nuevo duplicaría la captura.
+      if (await groups.isVisible()) return;
+      await page.getByLabel("Elegir capturas sueltas").setInputFiles([
+        {
+          name: "20230115121314.jpg",
+          mimeType: "image/jpeg",
+          buffer: Buffer.from("fake-jpeg"),
+        },
+      ]);
+      await expect(groups).toBeVisible({ timeout: 1_000 });
+    }).toPass();
     await expect(groups.getByText("Sin juego detectado")).toBeVisible();
 
     // Sin juego asignado no se sube nada: el botón queda en cero y avisa.
