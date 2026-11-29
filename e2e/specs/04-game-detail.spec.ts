@@ -196,4 +196,46 @@ test.describe("Detalle de juego", () => {
     await expect(bars).toHaveAttribute("aria-valuemax", "10");
     await expect(page.getByText("3/10 · faltan 7")).toBeVisible();
   });
+
+  /**
+   * GAME-11: con íconos que el juego ya dibuja en gris (GTA VI), el
+   * `grayscale` del pendiente casi no se notaba. Además del chip, la fila
+   * obtenida lleva la regla de `success` y la marca del tilde; la pendiente,
+   * el candado y el nombre atenuado.
+   */
+  test("GAME-11: obtenido y pendiente se distinguen sin depender del color del ícono", async ({
+    page,
+    supabase,
+    users,
+  }) => {
+    const { gameId, trophyIds } = await seedGameWithTrophies(supabase, users.userA.id, {
+      n: 2,
+      nameSuffix: "Detalle Estado",
+      np: 111,
+    });
+    await supabase
+      .from("user_trophies")
+      .upsert(
+        { user_id: users.userA.id, trophy_id: trophyIds[0], unlocked_at: "2026-01-10T12:00:00.000Z" },
+        { onConflict: "user_id,trophy_id" },
+      );
+
+    await page.goto(`/juegos/${gameId}/trofeos`);
+
+    const obtained = page.locator(`#trofeo-${trophyIds[0]}`);
+    const pending = page.locator(`#trofeo-${trophyIds[1]}`);
+    await expect(obtained.locator('[data-trophy-state="obtained"]')).toBeVisible();
+    await expect(pending.locator('[data-trophy-state="pending"]')).toBeVisible();
+
+    // La regla lateral: un box-shadow inset sólo en la fila obtenida.
+    const shadowOf = (row: typeof obtained) =>
+      row.evaluate((el) => getComputedStyle(el).boxShadow);
+    expect(await shadowOf(obtained)).toContain("inset");
+    expect(await shadowOf(pending)).not.toContain("inset");
+
+    // El nombre del pendiente va en otra tinta que el del obtenido.
+    const nameColor = (row: typeof obtained) =>
+      row.locator("p").first().evaluate((el) => getComputedStyle(el).color);
+    expect(await nameColor(pending)).not.toBe(await nameColor(obtained));
+  });
 });

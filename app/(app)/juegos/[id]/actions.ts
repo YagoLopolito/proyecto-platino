@@ -4,11 +4,18 @@ import { createClient } from "@/lib/supabase/server";
 import { generateTrophyHint, AiProviderError } from "@/lib/ai";
 import { logDbError } from "@/lib/errors";
 import { TROPHY_HINT_LIMITS, formatCooldown } from "@/lib/sync/cooldown";
+import { buildSiteSearchLinks, type SiteSearchLink } from "@/lib/external-guides/site-search";
 import type { TrophyType } from "@/components/TrophyTypeIcon";
 
 export type TrophyHintState = {
   hint: string | null;
   error: string | null;
+  /**
+   * Búsqueda del juego en los sitios de guías. Va siempre junto a la ayuda (y
+   * también si la IA falla): para un juego que salió después del corte de
+   * entrenamiento del modelo, la guía de la comunidad es lo único concreto.
+   */
+  links?: SiteSearchLink[];
 };
 
 /**
@@ -70,6 +77,10 @@ export async function explainTrophy(
     };
   }
 
+  // Sólo PowerPyx y PSNProfiles: alcanzan para encontrar la guía, y una
+  // tercera opción en una fila de celular ya no entra.
+  const links = buildSiteSearchLinks(game.name).filter((link) => link.source !== "TrueTrophies");
+
   try {
     const hint = await generateTrophyHint({
       gameName: game.name,
@@ -79,12 +90,12 @@ export async function explainTrophy(
       trophyType: trophy.type as TrophyType,
       hidden: trophy.hidden,
     });
-    return { hint, error: null };
+    return { hint, error: null, links };
   } catch (cause) {
     console.error("explainTrophy failed:", cause);
     if (cause instanceof AiProviderError) {
-      return { hint: null, error: cause.message };
+      return { hint: null, error: cause.message, links };
     }
-    return { hint: null, error: "No se pudo generar la ayuda." };
+    return { hint: null, error: "No se pudo generar la ayuda.", links };
   }
 }

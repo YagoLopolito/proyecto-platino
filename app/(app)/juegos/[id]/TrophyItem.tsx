@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { ProgressBar } from "@/components/ProgressBar";
 import { GameArt } from "@/components/game/GameArt";
 import { Icon } from "@/components/ui/Icon";
-import { explainTrophy } from "./actions";
+import { explainTrophy, type TrophyHintState } from "./actions";
 import { TrophyTypeIcon, type TrophyType } from "@/components/TrophyTypeIcon";
 import { RARITY_CLASS, RARITY_LABEL } from "@/components/trophyRarity";
 
@@ -60,6 +60,7 @@ export default function TrophyItem({
   const [open, setOpen] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [links, setLinks] = useState<NonNullable<TrophyHintState["links"]>>([]);
   const [pending, startTransition] = useTransition();
   const itemRef = useRef<HTMLLIElement>(null);
   const requestedRef = useRef(false);
@@ -94,6 +95,7 @@ export default function TrophyItem({
       const result = await explainTrophy({ hint: null, error: null }, formData);
       setHint(result.hint);
       setError(result.error);
+      setLinks(result.links ?? []);
     });
   }, [open, gameId, trophyId, startTransition]);
 
@@ -117,39 +119,63 @@ export default function TrophyItem({
           ? "bg-accent/10 ring-1 ring-accent-ink"
           : featured
             ? "rounded-card border-b-0 bg-gradient-to-r from-platinum-glow via-surface to-surface px-3 shadow-[inset_3px_0_0_var(--trophy-platinum)]"
-            : "hover:bg-surface"
+            : isObtained
+              ? "shadow-[inset_3px_0_0_var(--success)] pl-3 hover:bg-surface"
+              : "hover:bg-surface"
       }`}
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          {iconUrl ? (
-            <GameArt
-              src={iconUrl}
-              alt=""
-              width={featured ? 56 : 40}
-              height={featured ? 56 : 40}
-              className={`${featured ? "h-14 w-14" : "h-10 w-10"} shrink-0 rounded-chip object-cover ${
-                isObtained ? "" : "grayscale opacity-60"
-              }`}
-              // El ícono es decorativo: sin él alcanza con el color del tipo.
-              fallback={null}
-            />
-          ) : (
-            <div
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-chip bg-surface ${
-                isObtained ? "" : "grayscale opacity-60"
+          {/*
+           * Obtenido vs pendiente se tiene que leer de un vistazo, y el color
+           * del ícono no alcanza: muchos juegos (GTA VI) ya dibujan sus íconos
+           * en gris, así que el `grayscale` del pendiente casi no se notaba.
+           * Por eso son tres señales: la marca en la esquina del ícono (tilde
+           * verde / candado), la regla de `success` a la izquierda de la fila y
+           * el nombre atenuado del pendiente.
+           */}
+          <div className="relative shrink-0" data-trophy-state={isObtained ? "obtained" : "pending"}>
+            {iconUrl ? (
+              <GameArt
+                src={iconUrl}
+                alt=""
+                width={featured ? 56 : 40}
+                height={featured ? 56 : 40}
+                className={`${featured ? "h-14 w-14" : "h-10 w-10"} rounded-chip object-cover ${
+                  isObtained ? "" : "grayscale opacity-40"
+                }`}
+                // El ícono es decorativo: sin él alcanza con el color del tipo.
+                fallback={null}
+              />
+            ) : (
+              <div
+                className={`flex h-10 w-10 items-center justify-center rounded-chip bg-surface ${
+                  isObtained ? "" : "grayscale opacity-40"
+                }`}
+              >
+                <TrophyTypeIcon type={type as TrophyType} className="h-5 w-5" />
+              </div>
+            )}
+            <span
+              aria-hidden="true"
+              className={`absolute -bottom-1 -right-1 flex h-[18px] w-[18px] items-center justify-center rounded-full ring-2 ring-background ${
+                isObtained ? "bg-success text-background" : "bg-surface-hover text-ink-muted"
               }`}
             >
-              <TrophyTypeIcon type={type as TrophyType} className="h-5 w-5" />
-            </div>
-          )}
+              <Icon name={isObtained ? "check" : "lock"} className="h-2.5 w-2.5" />
+            </span>
+          </div>
           <div className="min-w-0">
             {/*
              * Sólo el nombre se corta. Antes el `truncate` iba en todo el
              * renglón y, con un nombre largo, el "…" se comía el chip de
              * "Obtenido": un trofeo ya ganado se veía como pendiente.
              */}
-            <p className="flex min-w-0 items-baseline gap-2 type-subtitle text-ink">
+            <p
+              className={`flex min-w-0 items-baseline gap-2 type-subtitle ${
+                isObtained ? "text-ink" : "text-ink-muted"
+              }`}
+            >
               <span className="min-w-0 truncate">{name}</span>
               {hidden && <span className="shrink-0 type-caption text-ink-faint">(oculto)</span>}
               {isObtained && (
@@ -159,7 +185,11 @@ export default function TrophyItem({
                 </span>
               )}
             </p>
-            {description && <p className="truncate type-meta text-ink-muted">{description}</p>}
+            {description && (
+              <p className={`truncate type-meta ${isObtained ? "text-ink-muted" : "text-ink-faint"}`}>
+                {description}
+              </p>
+            )}
             <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 type-caption text-ink-faint">
               <span className="flex items-center gap-1">
                 <TrophyTypeIcon type={type as TrophyType} className="h-3.5 w-3.5" />
@@ -215,6 +245,23 @@ export default function TrophyItem({
           {pending && <p className="text-ink-muted">Generando ayuda...</p>}
           {!pending && error && <p className="text-danger">{error}</p>}
           {!pending && hint && <p className="text-ink">{hint}</p>}
+          {!pending && links.length > 0 && (
+            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 type-caption text-ink-faint">
+              <span>Guías de la comunidad:</span>
+              {links.map((link) => (
+                <a
+                  key={link.source}
+                  href={link.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-medium text-accent-ink hover:underline"
+                >
+                  <Icon name="link" className="h-3 w-3" />
+                  {link.source}
+                </a>
+              ))}
+            </p>
+          )}
         </div>
       )}
     </li>
